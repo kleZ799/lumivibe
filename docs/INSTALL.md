@@ -44,3 +44,15 @@ at most 3 sideloaded apps at once.
 - [ ] A dark cover with a small bright logo picks the logo's colour, not black.
 - [ ] Small chips under the bar show the palette; the outlined one is the chosen colour.
 - [ ] Note any covers where the colour looks wrong (song name + what you expected).
+
+## Device test checklist — phase 4 (mock lights + Bluetooth explorer)
+- [ ] Faded covers that showed warm white before now show a colour ("faded cover, boosted").
+- [ ] Real black-and-white covers still show warm white.
+- [ ] **Lights** tab: turn on Sync. "Now sending" follows the Now Playing colour with a 1 s fade.
+- [ ] "Writes in last second" never goes above 10, and drops to 0 once the colour settles.
+- [ ] **Bluetooth** tab: first tap on Start scanning asks for Bluetooth permission → Allow.
+- [ ] With Cardi Magic fully closed and the car lights on, the controller shows up in the list.
+- [ ] Tap it → Connect (read-only) → services and characteristics appear.
+- [ ] Read all values works; no ⚠️ item has a Read button.
+- [ ] Copy report → paste it to Claude.
+- [ ] Disconnect, then open Cardi Magic: it can connect to the lights normally.

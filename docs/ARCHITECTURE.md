@@ -9,7 +9,7 @@
 | `ColorSmoother` | ~1 s smoothstep fade, retarget without jumps | 1 |
 | `PacketProfile`, `LightCommandEncoder` | Template-driven colour → bytes | 1 (real profile: 5) |
 | `WriteGate` | Dedupe + ≤10 writes/s | 1 |
-| `ColorExtractor` | 64×64, drop v<0.2 / s<0.25, k-means k=5 (fixed-seed k-means++), best = population × saturation, saturation ×1.3, brightness clamped to 0.55…0.9, warm white if <3% colourful pixels | 3 |
+| `ColorExtractor` | 64×64, drop v<0.2 / s<0.25, k-means k=5 (fixed-seed k-means++), best = population × saturation, saturation ×1.3, brightness clamped to 0.55…0.9, if <3% colourful pixels a second pass (v≥0.15, s≥0.10, ≥1.5% of pixels) picks a faded colour and lifts saturation to ≥0.55; warm white only if that fails too | 3 |
 
 ## App
 `SpotifyAuth` (2), `NowPlayingPoller` (2), `LightController` protocol with
@@ -28,3 +28,12 @@ Poller → NowPlaying → (art URL changed?) download → ColorExtractor → Col
 - App `NowPlayingPoller` — foreground-only for now; 401 → refresh once and retry;
   429 → `Retry-After`; art re-downloaded only when the URL changes.
 - Client ID lives in `App/Config/AppConfig.swift` (not a secret).
+
+## Phase 4 (Bluetooth groundwork)
+- Core `BLESafety` — deny-list of firmware/OTA/DFU UUIDs (Nordic, TI, Silabs, Dialog, Telink).
+- App `BLEExplorer` — scan, connect, discover, **read only**. Contains no `writeValue`,
+  `setNotifyValue` or descriptor writes. Flagged characteristics are not even read.
+  No auto-reconnect. "Copy report" produces text to send back for phase 5.
+- App `LightController` protocol + `MockController` (records packets, no Bluetooth).
+- App `LightPipeline` — extraction → `ColorSmoother` (1 s) → `LightCommandEncoder`
+  → `WriteGate` (≤10/s, changes only) → controller. 20 Hz tick, foreground only for now.
