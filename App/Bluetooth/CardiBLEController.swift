@@ -13,8 +13,11 @@ import Core
 /// - Backstop rate limit of ≥0.095 s between writes on top of the pipeline's
 ///   10/s `WriteGate`.
 /// - No notify subscription, no descriptor writes, no MTU requests.
-/// - No auto-reconnect (phase 6 adds it, gated by Sync mode). `disconnect()`
-///   fully frees the controller for Cardi Magic.
+/// - Auto-reconnect ONLY while `autoReconnect` is true (Sync mode). Handoff sets
+///   it false first, then `disconnect()` cancels the link and any pending
+///   connection, so nothing reconnects and Cardi Magic can take over.
+/// - iOS state restoration (restore identifier) brings the connection back if
+///   iOS terminated the app in the background.
 @MainActor
 final class CardiBLEController: NSObject, ObservableObject, LightController {
     struct Candidate: Identifiable, Equatable {
@@ -54,14 +57,28 @@ final class CardiBLEController: NSObject, ObservableObject, LightController {
         set { UserDefaults.standard.set(newValue?.uuidString, forKey: "cardi.peripheral") }
     }
 
+    /// Reconnect automatically after drops. Only true in Sync mode.
+    var autoReconnect = false {
+        didSet { if !autoReconnect { reconnectTask?.cancel(); reconnectTask = nil } }
+    }
+    private var reconnectTask: Task<Void, Never>?
+    private static let restoreID = "com.lumivibe.cardi.central"
+
     // MARK: Scanning / connecting
+
+    /// Creates the central (with state restoration) if needed.
+    /// Returns true if it already existed.
+    @discardableResult
+    func ensureCentral() -> Bool {
+        if central != nil { return true }
+        central = CBCentralManager(delegate: self, queue: .main,
+                                   options: [CBCentralManagerOptionRestoreIdentifierKey: Self.restoreID])
+        return false
+    }
 
     func startScan() {
         wantsScan = true
-        if central == nil {
-            central = CBCentralManager(delegate: self, queue: .main)
-            return
-        }
+        if !ensureCentral() { return } // scan starts once powered on
         beginScan()
     }
 
@@ -80,8 +97,9 @@ final class CardiBLEController: NSObject, ObservableObject, LightController {
     }
 
     func connect(_ id: UUID) {
-        guard let central, let p = peripherals[id] ?? central.retrievePeripherals(withIdentifiers: [id]).first else {
-            note("Controller not found — scan first")
+        guard let central, central.state == .poweredOn,
+              let p = peripherals[id] ?? central.retrievePeripherals(withIdentifiers: [id]).first else {
+            note("Controller not found — turn Bluetooth on and scan first")
             return
         }
         disconnect()
@@ -97,18 +115,22 @@ final class CardiBLEController: NSObject, ObservableObject, LightController {
 
     /// Connects to the remembered controller without scanning.
     func connectSaved() {
-        guard let id = savedID else { status = "No controller chosen yet — scan and tap it"; return }
-        if central == nil {
-            central = CBCentralManager(delegate: self, queue: .main)
-            pendingSavedConnect = true
+        guard let id = savedID else { status = "No controller chosen yet — tap Find controller"; return }
+        if !ensureCentral() || central?.state != .poweredOn {
+            pendingSavedConnect = true // done in centralManagerDidUpdateState
             return
         }
+        if connected?.identifier == id { return } // already connected or connecting
         connect(id)
     }
     private var pendingSavedConnect = false
 
-    /// Full disconnect; nothing reconnects afterwards.
+    /// Full disconnect; cancels pending connections too.
+    /// Callers that want nothing to reconnect must set `autoReconnect = false` first.
     func disconnect() {
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        pendingSavedConnect = false
         if let p = connected { central?.cancelPeripheralConnection(p) }
         if connected != nil { note("Disconnected") }
         connected = nil
@@ -147,6 +169,23 @@ final class CardiBLEController: NSObject, ObservableObject, LightController {
         }
     }
 
+    /// After a drop in Sync mode: queue a new connection. iOS keeps a pending
+    /// connect open with no timeout, so it completes when the car is back in range.
+    private func scheduleReconnect(_ p: CBPeripheral, delay: TimeInterval) {
+        guard autoReconnect else { return }
+        reconnectTask?.cancel()
+        reconnectTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard let self, !Task.isCancelled, self.autoReconnect, self.connected == nil,
+                  let central = self.central, central.state == .poweredOn else { return }
+            self.connected = p
+            self.connectedName = p.name ?? "(no name)"
+            self.status = "Waiting for the car lights…"
+            self.note("Reconnecting (auto)")
+            central.connect(p, options: nil)
+        }
+    }
+
     private func note(_ s: String) {
         log.insert("\(Date().formatted(date: .omitted, time: .standard))  \(s)", at: 0)
         if log.count > 50 { log.removeLast() }
@@ -154,6 +193,31 @@ final class CardiBLEController: NSObject, ObservableObject, LightController {
 }
 
 extension CardiBLEController: CBCentralManagerDelegate {
+    /// iOS relaunched us in the background (or restored after termination).
+    nonisolated func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+        MainActor.assumeIsolated {
+            guard let p = restored.first(where: { $0.identifier == savedID }) else { return }
+            peripherals[p.identifier] = p
+            guard autoReconnect else {
+                // Handoff mode: make sure nothing is held.
+                central.cancelPeripheralConnection(p)
+                note("Restored link cancelled (Handoff mode)")
+                return
+            }
+            connected = p
+            connectedName = p.name ?? "(no name)"
+            p.delegate = self
+            note("Restored by iOS (\(p.state == .connected ? "connected" : "pending"))")
+            if p.state == .connected {
+                status = "Connected — checking FFE0/FFE2…"
+                p.discoverServices([serviceUUID])
+            } else {
+                status = "Waiting for the car lights…"
+            }
+        }
+    }
+
     nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
         let state = central.state
         MainActor.assumeIsolated {
@@ -164,9 +228,12 @@ extension CardiBLEController: CBCentralManagerDelegate {
             default: bluetoothState = "Not available"
             }
             if state != .poweredOn { isScanning = false; isReady = false }
-            if state == .poweredOn && pendingSavedConnect, let id = savedID {
+            if state == .poweredOn, pendingSavedConnect || (autoReconnect && connected == nil),
+               let id = savedID {
                 pendingSavedConnect = false
                 connect(id)
+            } else if state == .poweredOn, let p = connected, p.state == .disconnected, autoReconnect {
+                central.connect(p, options: nil) // restored-but-idle peripheral
             }
             beginScan()
         }
@@ -205,6 +272,7 @@ extension CardiBLEController: CBCentralManagerDelegate {
             isReady = false
             status = "Failed to connect: \(msg)"
             note(status)
+            scheduleReconnect(peripheral, delay: 3)
         }
     }
 
@@ -218,6 +286,7 @@ extension CardiBLEController: CBCentralManagerDelegate {
             isReady = false
             status = msg.map { "Disconnected: \($0)" } ?? "Not connected"
             note(status)
+            scheduleReconnect(peripheral, delay: 1)
         }
     }
 }

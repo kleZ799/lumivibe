@@ -5,6 +5,7 @@ import Core
 struct CardiColourTestView: View {
     @EnvironmentObject private var cardi: CardiBLEController
     @EnvironmentObject private var pipeline: LightPipeline
+    @EnvironmentObject private var coordinator: SyncCoordinator
 
     var body: some View {
         List {
@@ -45,5 +46,6 @@ struct CardiColourTestView: View {
         .navigationTitle("Colour test")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { pipeline.stop() } // avoid music sync overwriting test colours
+        .onDisappear { if coordinator.mode == .sync { pipeline.start() } }
     }
 }

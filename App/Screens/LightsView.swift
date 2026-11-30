@@ -5,87 +5,76 @@ struct LightsView: View {
     @EnvironmentObject private var pipeline: LightPipeline
     @EnvironmentObject private var mock: MockController
     @EnvironmentObject private var cardi: CardiBLEController
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    @EnvironmentObject private var keepAlive: KeepAlive
 
-    private var usingCardi: Bool { pipeline.controller === cardi }
+    private var syncing: Bool { coordinator.mode == .sync }
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Picker("Lights", selection: Binding(
-                        get: { usingCardi },
-                        set: { pipeline.use($0 ? cardi : mock) })) {
-                        Text("Mock").tag(false)
-                        Text("Car lights").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-
-                    Toggle("Sync with music", isOn: Binding(
-                        get: { pipeline.isRunning },
-                        set: { $0 ? pipeline.start() : pipeline.stop() }))
-                        .disabled(usingCardi && !cardi.isReady)
-                } footer: {
-                    Text(usingCardi
-                         ? "Keep Lumivibe open while syncing for now. Background syncing comes in the next phase."
-                         : "Mock sends nothing over Bluetooth; it shows what would be sent.")
-                }
-
-                if usingCardi {
-                    cardiSection
-                }
-
-                Section("Now sending") {
-                    HStack {
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill((pipeline.lastColor ?? .black).swiftUI)
-                            .frame(width: 44, height: 44)
-                        VStack(alignment: .leading) {
-                            Text(pipeline.lastColor?.hex ?? "—").font(.body.monospaced())
-                            Text("packet: \(pipeline.lastPacket.map(Self.describe) ?? "—")")
-                                .font(.caption.monospaced())
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    LabeledContent("Writes in last second", value: "\(pipeline.writesLastSecond) (max 10)")
-                    LabeledContent("Total writes", value: "\(pipeline.totalWrites)")
-                }
-
-                if !usingCardi {
-                    Section("Recent mock writes") {
-                        if mock.recent.isEmpty {
-                            Text("None yet. Turn on Sync and play a song.").foregroundStyle(.secondary)
-                        }
-                        ForEach(mock.recent) { entry in
-                            HStack {
-                                Circle().fill(entry.color.swiftUI).frame(width: 14, height: 14)
-                                Text(entry.packet.hexSpaced).font(.caption.monospaced())
-                            }
-                        }
-                    }
-                }
+                modeSection
+                controllerSection
+                sendingSection
+                if !syncing { mockSection }
             }
             .navigationTitle("Lights")
         }
     }
 
-    private var cardiSection: some View {
+    // MARK: Mode
+
+    private var modeSection: some View {
         Section {
-            LabeledContent("Bluetooth", value: cardi.bluetoothState)
+            HStack(spacing: 12) {
+                Button {
+                    coordinator.startSync()
+                } label: {
+                    Label("Sync", systemImage: "waveform")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(syncing ? .green : .gray)
+
+                Button {
+                    coordinator.handoff()
+                } label: {
+                    Label("Handoff", systemImage: "hand.raised")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(syncing ? .gray : .orange)
+            }
+            .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
+        } header: {
+            Text(syncing ? "Mode: Sync" : "Mode: Handoff")
+        } footer: {
+            if syncing {
+                Text("Car lights follow the music, also with the phone locked. Spotify keeps playing normally.\(keepAlive.lastError.map { "\nBackground audio problem: \($0)" } ?? "")")
+            } else {
+                Text("Lumivibe is fully disconnected and won't reconnect — open Cardi Magic to use the lights.")
+            }
+        }
+    }
+
+    // MARK: Controller
+
+    private var controllerSection: some View {
+        Section {
             LabeledContent("Status", value: cardi.status)
             if let name = cardi.connectedName {
                 LabeledContent("Controller", value: name)
-                Button("Disconnect (lets Cardi Magic connect)", role: .destructive) {
-                    pipeline.stop()
-                    cardi.disconnect()
-                }
-            } else {
-                Button("Connect to saved controller") { cardi.connectSaved() }
+            }
+            if !syncing {
                 Button(cardi.isScanning ? "Stop scanning" : "Find controller") {
                     cardi.isScanning ? cardi.stopScan() : cardi.startScan()
                 }
                 ForEach(cardi.candidates.sorted { $0.rssi > $1.rssi }) { c in
                     Button {
+                        cardi.stopScan()
+                        // Remember it, then start syncing with it.
                         cardi.connect(c.id)
+                        coordinator.startSync()
                     } label: {
                         HStack {
                             Text(c.name)
@@ -101,7 +90,52 @@ struct LightsView: View {
         } header: {
             Text("Car lights")
         } footer: {
-            Text("Close Cardi Magic first — the controller accepts one app at a time. Lumivibe only sends colour commands, exactly like Cardi Magic does.")
+            Text(syncing
+                 ? "If the car is off or out of range, Lumivibe waits and reconnects by itself."
+                 : "First time: close Cardi Magic, tap Find controller, then tap ATW-FWD-A554.")
+        }
+    }
+
+    // MARK: Now sending
+
+    private var sendingSection: some View {
+        Section("Now sending") {
+            HStack {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill((pipeline.lastColor ?? .black).swiftUI)
+                    .frame(width: 44, height: 44)
+                VStack(alignment: .leading) {
+                    Text(pipeline.lastColor?.hex ?? "—").font(.body.monospaced())
+                    Text("packet: \(pipeline.lastPacket.map(Self.describe) ?? "—")")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                }
+            }
+            LabeledContent("Writes in last second", value: "\(pipeline.writesLastSecond) (max 10)")
+            LabeledContent("Total writes", value: "\(pipeline.totalWrites)")
+        }
+    }
+
+    // MARK: Mock (testing without the car)
+
+    private var mockSection: some View {
+        Section {
+            Toggle("Run with mock lights", isOn: Binding(
+                get: { pipeline.isRunning && pipeline.controller === mock },
+                set: { on in
+                    pipeline.use(mock)
+                    on ? pipeline.start() : pipeline.stop()
+                }))
+            ForEach(mock.recent.prefix(10)) { entry in
+                HStack {
+                    Circle().fill(entry.color.swiftUI).frame(width: 14, height: 14)
+                    Text(entry.packet.hexSpaced).font(.caption.monospaced())
+                }
+            }
+        } header: {
+            Text("Test without the car")
+        } footer: {
+            Text("Mock sends nothing over Bluetooth. Only available in Handoff mode.")
         }
     }
 

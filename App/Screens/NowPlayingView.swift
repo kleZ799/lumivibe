@@ -6,7 +6,6 @@ struct NowPlayingView: View {
     @EnvironmentObject private var auth: SpotifyAuth
     @EnvironmentObject private var poller: NowPlayingPoller
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
-    @Environment(\.scenePhase) private var scenePhase
     @State private var signingIn = false
 
     var body: some View {
@@ -36,24 +35,11 @@ struct NowPlayingView: View {
             .navigationTitle("Lumivibe")
             .toolbar {
                 if auth.isSignedIn {
-                    Button("Log out") {
-                        poller.stop()
-                        auth.signOut()
-                    }
+                    Button("Log out") { auth.signOut() }
                 }
             }
         }
-        .task { updatePolling() }
-        .onChange(of: scenePhase) { _, _ in updatePolling() }
-        .onChange(of: auth.isSignedIn) { _, _ in updatePolling() }
-    }
-
-    private func updatePolling() {
-        if scenePhase == .active && auth.isSignedIn {
-            poller.start()
-        } else {
-            poller.stop()
-        }
+        // Polling is managed by SyncCoordinator (foreground, or always in Sync mode).
     }
 
     private var signIn: some View {

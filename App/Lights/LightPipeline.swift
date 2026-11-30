@@ -16,6 +16,7 @@ final class LightPipeline: ObservableObject {
     private var gate: WriteGate
     private var tickTask: Task<Void, Never>?
     private var recentWriteTimes: [TimeInterval] = []
+    private var wasReady = false
     private var cancellable: AnyCancellable?
 
     init(controller: LightController, poller: NowPlayingPoller) {
@@ -42,6 +43,7 @@ final class LightPipeline: ObservableObject {
     func start() {
         guard tickTask == nil else { return }
         gate.reset()
+        wasReady = false
         isRunning = true
         tickTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -62,7 +64,15 @@ final class LightPipeline: ObservableObject {
         let t = Self.now
         recentWriteTimes.removeAll { t - $0 > 1 }
         writesLastSecond = recentWriteTimes.count
-        guard controller.isReady else { return }
+        guard controller.isReady else {
+            wasReady = false
+            return
+        }
+        if !wasReady {
+            // (Re)connected: resend the current colour even if unchanged.
+            wasReady = true
+            gate.reset()
+        }
         let color = smoother.color(at: t)
         let packet = LightCommandEncoder.encode(color, profile: controller.profile)
         guard gate.shouldSend(packet, at: t) else { return }
