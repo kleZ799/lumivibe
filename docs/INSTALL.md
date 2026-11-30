@@ -63,3 +63,13 @@ at most 3 sideloaded apps at once.
 - [ ] `ATW-FWD-A554` appears → tap it → status says "Ready".
 - [ ] Red / Green / Blue / Off each change the car lights (write down which work).
 - [ ] Disconnect → Cardi Magic connects and works normally afterwards.
+
+## Device test checklist — phase 5 (real lights, build 11+)
+- [ ] Car lights on, Cardi Magic swiped away.
+- [ ] Bluetooth tab → Cardi colour test → Find controller → tap ATW-FWD-A554 → Status "Ready".
+- [ ] Red, Green, Blue, White each change the car lights.
+- [ ] Black: note what happens (lights off? stays the same?) — Cardi Magic never sends black.
+- [ ] Lights tab → "Car lights" → Connect to saved controller → Ready → turn on Sync with music.
+- [ ] The car lights follow the song colours and fade smoothly on track changes.
+- [ ] "Writes in last second" never shows more than 10.
+- [ ] Disconnect → Cardi Magic connects and works normally.

@@ -56,7 +56,7 @@ Other notes from the source:
 ## Supervised test (build 10+)
 Bluetooth tab → **Cardi colour test**. Lists only FFF0 devices, discovers only FFE0/FFE2,
 sends only the four fixed packets Red/Green/Blue/Off, ≥0.15 s apart, no notify, no reconnect.
-**Result (2026-11-30, build 10): packets were sent ("Sent … → FFE2" in the log) but the lights did not react to Red, Green, Blue or Off. The open-cardi colour command alone does NOT work on this K6. Per the agreed rule, no other candidate packets will be tried; the real format must come from a capture of Cardi Magic.**
+**Result of the open-cardi test (2026-11-30, build 10): packets were sent ("Sent … → FFE2" in the log) but the lights did not react to Red, Green, Blue or Off. The open-cardi colour command alone does NOT work on this K6. Per the agreed rule, no other candidate packets will be tried; the real format must come from a capture of Cardi Magic.**
 
 ## ✅ Captured protocol (2026-11-30, iPhone Bluetooth log of Cardi Magic)
 Source: Apple Bluetooth logging profile + sysdiagnose, `bluetoothd-hci-latest.pklg`,

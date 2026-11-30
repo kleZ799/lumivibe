@@ -14,8 +14,8 @@ art of whatever is playing on Spotify.
 | 1 | Repo, XcodeGen project, Core package + tests, CI → unsigned .ipa | **done — CI green, runs on iPhone (2026-11-30)** |
 | 2 | Spotify login (PKCE) + Now Playing | **done — login + song confirmed on iPhone (2026-11-30)** |
 | 3 | Colour extraction + swatch | **done — colours confirmed on iPhone (2026-11-30)** |
-| 4 | BLE Explorer + MockController | **code written — waiting for phone test + controller report** |
-| 5 | Real Cardi controller — **blocked until the real packet format is captured** | not started |
+| 4 | BLE Explorer + MockController | **done — explorer + mock tested; controller report received** |
+| 5 | Real Cardi controller (format captured from Cardi Magic) | **code written — waiting for in-car test** |
 | 6 | Background keep-alive, auto-reconnect, Handoff mode | not started |
 | 7 | Polish | not started |
 
