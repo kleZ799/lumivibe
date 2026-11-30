@@ -35,7 +35,11 @@ targets:
         UIApplicationSupportsIndirectInputEvents: true
         NSBluetoothAlwaysUsageDescription: Lumivibe uses Bluetooth to find and control your car's ambient light controller.
         # Spotify login uses WebAuthenticationSession, so no URL type is needed.
-        # UIBackgroundModes arrive in phase 6.
+        # Background (phase 6): silent mixable audio keeps the app alive in Sync
+        # mode only; bluetooth-central allows BLE work + state restoration.
+        UIBackgroundModes:
+          - audio
+          - bluetooth-central
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lumivibe.app
