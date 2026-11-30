@@ -11,7 +11,7 @@ art of whatever is playing on Spotify.
 
 | Phase | What | State |
 |---|---|---|
-| 1 | Repo, XcodeGen project, Core package + tests, CI → unsigned .ipa | **done (awaiting first CI run)** |
+| 1 | Repo, XcodeGen project, Core package + tests, CI → unsigned .ipa | **done — CI green, runs on iPhone (2026-11-30)** |
 | 2 | Spotify login (PKCE) + Now Playing | not started |
 | 3 | Colour extraction + swatch | not started |
 | 4 | BLE Explorer + MockController | not started |
