@@ -11,6 +11,10 @@ public struct PacketProfile: Codable, Equatable, Sendable {
         case red
         case green
         case blue
+        /// Two lowercase ASCII hex characters, e.g. 255 → "ff".
+        case redHex
+        case greenHex
+        case blueHex
     }
 
     public var name: String
@@ -34,14 +38,22 @@ public struct PacketProfile: Codable, Equatable, Sendable {
 public enum LightCommandEncoder {
     public static func encode(_ color: RGB, profile: PacketProfile) -> Data {
         let (r, g, b) = color.bytes
-        return Data(profile.tokens.map { token -> UInt8 in
+        return Data(profile.tokens.flatMap { token -> [UInt8] in
             switch token {
-            case .literal(let v): return v
-            case .red: return r
-            case .green: return g
-            case .blue: return b
+            case .literal(let v): return [v]
+            case .red: return [r]
+            case .green: return [g]
+            case .blue: return [b]
+            case .redHex: return asciiHex(r)
+            case .greenHex: return asciiHex(g)
+            case .blueHex: return asciiHex(b)
             }
         })
+    }
+
+    static func asciiHex(_ v: UInt8) -> [UInt8] {
+        let digits = Array("0123456789abcdef".utf8)
+        return [digits[Int(v >> 4)], digits[Int(v & 0x0F)]]
     }
 }
 
@@ -65,6 +77,12 @@ public struct WriteGate: Sendable {
         lastSent = packet
         lastTime = time
         return true
+    }
+
+    /// The last write did not go out (e.g. Bluetooth buffer full): keep the
+    /// rate-limit timer but allow the same packet to be sent again.
+    public mutating func markFailed() {
+        lastSent = nil
     }
 
     /// Forget the last packet (e.g. after reconnecting) so the next one is sent.
