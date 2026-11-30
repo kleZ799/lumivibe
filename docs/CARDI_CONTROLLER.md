@@ -30,3 +30,30 @@ Observations:
 4. Whether Cardi Magic sends an init/handshake first or enables notify.
 
 These must come from a capture of Cardi Magic's own traffic — never from guessing.
+
+## Candidate protocol (from open-cardi, NOT yet confirmed on K6)
+Source: github.com/harshmandan/open-cardi (MIT) + harsh.ink/blog/reverse-engineering-cardi-tech,
+reverse-engineered from Cardi Tech on K3/K4 kits.
+
+Fingerprint match with our controller: advertises `FFF0`; GATT `FFE0` → `FFE2`
+(write without response) and `FFE1` (notify).
+
+| Command | Bytes | Used by Lumivibe? |
+|---|---|---|
+| Solid colour | `ED 49 R G B E9` (no checksum; brightness baked into RGB) | yes — test screen only |
+| Master on / off | `ED F0 00 00 00 E9` / `ED 0F 00 00 00 E9` | no |
+| Zone select | `FE <zone> EF` (kit remembers it) | no |
+| Handshake queries | `3C AA AA 3D`, `0E AA E0` | no |
+| Factory reset | `F1 F2 F3 F4 F5 F6` | **never** |
+
+Other notes from the source:
+- Vendor app waits ~150 ms between writes → we use 0.15 s minimum.
+- Kit may drop the link after ~10 s idle; a keep-alive re-send every ~8 s may be needed (phase 6).
+- A large ATT MTU (131) locked up a K3 from Chrome. iOS negotiates MTU itself and
+  Cardi Magic (an iOS app) works, so this is expected to be fine on iPhone — watch for it.
+- A TI OAD (firmware) service may exist on some kits; it is on our deny-list.
+
+## Supervised test (build 9+)
+Bluetooth tab → **Cardi colour test**. Lists only FFF0 devices, discovers only FFE0/FFE2,
+sends only the four fixed packets Red/Green/Blue/Off, ≥0.15 s apart, no notify, no reconnect.
+**Result: pending the user's in-car test.**

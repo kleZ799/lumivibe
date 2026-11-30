@@ -56,3 +56,10 @@ at most 3 sideloaded apps at once.
 - [ ] Read all values works; no ⚠️ item has a Read button.
 - [ ] Copy report → paste it to Claude.
 - [ ] Disconnect, then open Cardi Magic: it can connect to the lights normally.
+
+## Device test checklist — Cardi colour test (build 9+)
+- [ ] Car lights on, Cardi Magic swiped away.
+- [ ] Bluetooth tab → Cardi colour test → tick "Cardi Magic is closed…" → Scan.
+- [ ] `ATW-FWD-A554` appears → tap it → status says "Ready".
+- [ ] Red / Green / Blue / Off each change the car lights (write down which work).
+- [ ] Disconnect → Cardi Magic connects and works normally afterwards.
