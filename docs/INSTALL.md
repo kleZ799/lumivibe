@@ -73,3 +73,16 @@ at most 3 sideloaded apps at once.
 - [ ] The car lights follow the song colours and fade smoothly on track changes.
 - [ ] "Writes in last second" never shows more than 10.
 - [ ] Disconnect → Cardi Magic connects and works normally.
+
+## Device test checklist — phase 6 (background, build 12+)
+Background behaviour can only be checked on the phone — none of this is verified yet.
+- [ ] Lights tab → Sync (green). Play Spotify. Lights follow the music.
+- [ ] Lock the phone: lights keep changing on track changes (allow ~3 s).
+- [ ] Switch to another app (e.g. Maps): lights keep changing.
+- [ ] Spotify never pauses or skips when you tap Sync or Handoff.
+- [ ] CarPlay (if used) still shows Spotify as Now Playing, not Lumivibe.
+- [ ] Turn the car off, wait 1 minute, turn it on: Lumivibe reconnects by itself within ~30 s.
+- [ ] Phone call during Sync: after the call the lights keep syncing.
+- [ ] Tap **Handoff** → open Cardi Magic: it connects and works. Lumivibe does not grab the lights back.
+- [ ] Force-quit Lumivibe while in Sync, reopen it: it resumes Sync by itself.
+- [ ] Battery: note % used per hour of driving with Sync on.

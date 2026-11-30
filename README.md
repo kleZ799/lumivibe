@@ -16,7 +16,7 @@ art of whatever is playing on Spotify.
 | 3 | Colour extraction + swatch | **done — colours confirmed on iPhone (2026-11-30)** |
 | 4 | BLE Explorer + MockController | **done — explorer + mock tested; controller report received** |
 | 5 | Real Cardi controller (format captured from Cardi Magic) | **done — car lights follow the music (2026-11-30, build 11)** |
-| 6 | Background keep-alive, auto-reconnect, Handoff mode | not started |
+| 6 | Background keep-alive, auto-reconnect, Handoff mode | **code written — waiting for in-car test** |
 | 7 | Polish | not started |
 
 ## Layout

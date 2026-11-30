@@ -37,3 +37,19 @@ Poller → NowPlaying → (art URL changed?) download → ColorExtractor → Col
 - App `LightController` protocol + `MockController` (records packets, no Bluetooth).
 - App `LightPipeline` — extraction → `ColorSmoother` (1 s) → `LightCommandEncoder`
   → `WriteGate` (≤10/s, changes only) → controller. 20 Hz tick, foreground only for now.
+
+## Phase 6 (background, reconnect, handoff)
+- `UIBackgroundModes`: `audio`, `bluetooth-central`.
+- `KeepAlive` — AVAudioEngine looping a silent buffer; session `.playback` + `.mixWithOthers`
+  (never pauses Spotify, never becomes Now Playing / takes over CarPlay). Restarts after
+  interruptions. Runs **only in Sync mode**.
+- `SyncCoordinator` — modes **Sync** / **Handoff**, persisted in UserDefaults.
+  - Sync: pipeline → Cardi, `autoReconnect = true`, connect to the saved controller,
+    keep-alive on, Spotify polled in background too.
+  - Handoff: pipeline off, `autoReconnect = false`, scan stopped, connection + pending
+    connection cancelled, keep-alive off. Spotify polled only in the foreground.
+  - Created at app launch, so if iOS relaunches the app in Sync mode it resumes.
+- `CardiBLEController` — restore identifier `com.lumivibe.cardi.central`; `willRestoreState`
+  re-adopts the controller (or cancels it in Handoff); after a drop in Sync it queues a
+  pending connect (no timeout) so it reconnects when the car is back.
+- `LightPipeline` resends the current colour whenever the controller becomes ready again.
