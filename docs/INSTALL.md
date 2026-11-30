@@ -35,3 +35,12 @@ at most 3 sideloaded apps at once.
 - [ ] **Log out** returns to the login screen.
 - [ ] Spotify playback is never interrupted by Lumivibe.
 - [ ] If you see "403", check Premium and User Management on the Spotify dashboard.
+
+## Device test checklist — phase 3 (colour)
+- [ ] Under the album art there is a colour bar with a hex code (e.g. `#E8341C`).
+- [ ] The colour clearly matches the main vivid colour of the cover.
+- [ ] Skipping songs makes the bar **fade** to the new colour over about 1 second (no jump).
+- [ ] A black-and-white or very grey cover shows "warm white (no strong colour)".
+- [ ] A dark cover with a small bright logo picks the logo's colour, not black.
+- [ ] Small chips under the bar show the palette; the outlined one is the chosen colour.
+- [ ] Note any covers where the colour looks wrong (song name + what you expected).
