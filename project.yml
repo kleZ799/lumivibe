@@ -33,8 +33,9 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIApplicationSupportsIndirectInputEvents: true
-        # Added in later phases: URL scheme (phase 2), Bluetooth usage
-        # description (phase 4), UIBackgroundModes (phase 6).
+        NSBluetoothAlwaysUsageDescription: Lumivibe uses Bluetooth to find and control your car's ambient light controller.
+        # Spotify login uses WebAuthenticationSession, so no URL type is needed.
+        # UIBackgroundModes arrive in phase 6.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lumivibe.app
