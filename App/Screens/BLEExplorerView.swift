@@ -20,6 +20,12 @@ struct BLEExplorerView: View {
                     Text("Read-only: this screen never sends anything to a device. Close Cardi Magic first — the controller accepts only one connection.")
                 }
 
+                Section {
+                    NavigationLink("Cardi colour test") { CardiColourTestView() }
+                } footer: {
+                    Text("Sends one fixed colour per tap to the controller. Only use it in the car while watching the lights.")
+                }
+
                 Section("Nearby devices") {
                     let list = explorer.sortedDevices.filter { !hideUnnamed || $0.name != nil }
                     if list.isEmpty {

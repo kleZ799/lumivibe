@@ -45,6 +45,7 @@ final class BLEExplorer: NSObject, ObservableObject {
     private var peripherals: [UUID: CBPeripheral] = [:]
     private var characteristics: [String: CBCharacteristic] = [:]
     private var wantsScan = false
+    private var lastConnectedID: UUID?
 
     var sortedDevices: [Device] {
         devices.values.sorted {
@@ -93,6 +94,7 @@ final class BLEExplorer: NSObject, ObservableObject {
         services = []
         characteristics = [:]
         connectedID = id
+        lastConnectedID = id
         connectionStatus = "Connecting…"
         note("Connecting to \(p.name ?? id.uuidString)")
         central.connect(p, options: nil)
@@ -125,8 +127,8 @@ final class BLEExplorer: NSObject, ObservableObject {
     /// Plain-text report to paste into a chat.
     func report() -> String {
         var lines = ["Lumivibe BLE Explorer report", "Date: \(Date().formatted())", ""]
-        if let id = connectedID, let d = devices[id] {
-            lines.append("Device: \(d.name ?? "(no name)")")
+        if let id = connectedID ?? lastConnectedID, let d = devices[id] {
+            lines.append("Device: \(d.name ?? "(no name)")\(connectedID == nil ? " (disconnected now)" : "")")
             lines.append("iOS id: \(id.uuidString)")
             lines.append("RSSI: \(d.rssi)")
             lines += d.advertisement.map { "Adv: \($0)" }
