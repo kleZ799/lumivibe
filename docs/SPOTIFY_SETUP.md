@@ -13,7 +13,7 @@ Rules for Spotify apps in **Development Mode**, read from developer.spotify.com
   `user-read-playback-state` (harmless).
 - Redirect URI must match exactly. iOS custom schemes are documented
   (lowercase, unique prefix, with a path), so `lumivibe://callback` should be
-  accepted — **not yet confirmed**; the dashboard will reject it if not.
+  accepted — **confirmed working on device 2026-11-30**.
 - Quota errors: HTTP 429, honour `Retry-After`.
 
 ## Steps
