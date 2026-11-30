@@ -57,3 +57,25 @@ Other notes from the source:
 Bluetooth tab → **Cardi colour test**. Lists only FFF0 devices, discovers only FFE0/FFE2,
 sends only the four fixed packets Red/Green/Blue/Off, ≥0.15 s apart, no notify, no reconnect.
 **Result (2026-11-30, build 10): packets were sent ("Sent … → FFE2" in the log) but the lights did not react to Red, Green, Blue or Off. The open-cardi colour command alone does NOT work on this K6. Per the agreed rule, no other candidate packets will be tried; the real format must come from a capture of Cardi Magic.**
+
+## ✅ Captured protocol (2026-11-30, iPhone Bluetooth log of Cardi Magic)
+Source: Apple Bluetooth logging profile + sysdiagnose, `bluetoothd-hci-latest.pklg`,
+decoded on the user's PC (scratch parser; only ATT traffic to the controller was read).
+
+- Controller address `76:49:E6:E3:09:68` (also inside the ATW-FWD-A554 advert) → **ATW-FWD-A554 confirmed**.
+- GATT: `FFE0` (handles 0x0002–0x0008) → `FFE1` (h 0x0004), `FFE2` (h 0x0007), props 0x14 (writeNoResp + notify); `FF10` (0x000A–0x0010).
+- Cardi Magic writes **only** `FFE2` with **Write Command (0x52, no response)**. It never wrote FFE1/FF11/FF12,
+  never enabled notifications, sent no handshake. The controller asked for MTU 512, iOS answered 185.
+- All commands are **ASCII text**:
+
+| Command | Example (ASCII) | Bytes | Seen as |
+|---|---|---|---|
+| Colour | `<06ff0000>` | `3C 30 36 66 66 30 30 30 30 3E` | presets + colour wheel (268×), lowercase hex RRGGBB |
+| Power? | `<0701>` / `<0700>` | `3C 30 37 30 31 3E` / `… 30 30 3E` | first write after connect / last write before off (meaning inferred) |
+| Brightness? | `<020006>`…`<020009>` | `3C 30 32 30 30 30 39 3E` | slider moves (range not fully known) |
+
+- Preset colours seen: `ff0000`, `00ff00`, `0000ff`, `ffff00`, `ff00ff`, `ffffff`.
+- Colour-wheel drags were sent every ~17 ms (~60/s) and accepted; Lumivibe still caps at 10/s.
+- `<06000000>` (black) was never sent by Cardi Magic — verify on device before relying on it.
+
+Lumivibe uses **only the colour command**. Power and brightness commands are not used.
