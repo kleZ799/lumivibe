@@ -23,3 +23,15 @@ at most 3 sideloaded apps at once.
 - [ ] App launches and shows "Lumivibe", a coloured square and "Core 0.1.0 · phase 1 shell".
 - [ ] Tapping **Fade demo colour** fades the square smoothly over about 1 second.
 - [ ] Spotify keeps playing normally while the app is open (it should not touch audio yet).
+
+## Device test checklist — phase 2 (Spotify)
+- [ ] App opens on a "Log in with Spotify" screen (or "Client ID not set" if the build has no ID).
+- [ ] Tapping **Log in with Spotify** shows an iOS prompt, then the Spotify login page.
+- [ ] After approving, the app returns and shows the song.
+- [ ] Album art, title, artist and album match what Spotify is playing.
+- [ ] Skipping a track updates the screen within about 3 seconds.
+- [ ] Pausing in Spotify shows "Paused in Spotify".
+- [ ] Closing and reopening Lumivibe keeps you logged in (tokens are in the Keychain).
+- [ ] **Log out** returns to the login screen.
+- [ ] Spotify playback is never interrupted by Lumivibe.
+- [ ] If you see "403", check Premium and User Management on the Spotify dashboard.

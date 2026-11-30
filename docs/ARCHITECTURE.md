@@ -19,3 +19,12 @@ SwiftUI screens.
 ## Data flow (target)
 Poller → NowPlaying → (art URL changed?) download → ColorExtractor → ColorSmoother
 → LightCommandEncoder → WriteGate → LightController.
+
+## Phase 2 (Spotify)
+- Core `PKCE`, `SpotifyAuthRequests`, `SpotifyCallback`, `SpotifyTokens` — pure, unit-tested.
+- App `SpotifyAuth` — login via SwiftUI `WebAuthenticationSession` (no URL-type
+  registration needed), token exchange/refresh, tokens in the Keychain
+  (`AfterFirstUnlockThisDeviceOnly`). A 400/401 on refresh logs you out.
+- App `NowPlayingPoller` — foreground-only for now; 401 → refresh once and retry;
+  429 → `Retry-After`; art re-downloaded only when the URL changes.
+- Client ID lives in `App/Config/AppConfig.swift` (not a secret).
