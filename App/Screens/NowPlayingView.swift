@@ -100,6 +100,9 @@ struct NowPlayingView: View {
                 }
             }
 
+            SwatchView(extraction: poller.extraction)
+                .frame(maxWidth: 320)
+
             Label(poller.status, systemImage: poller.nowPlaying?.isPlaying == true ? "play.fill" : "pause.fill")
                 .font(.footnote)
                 .foregroundStyle(.secondary)

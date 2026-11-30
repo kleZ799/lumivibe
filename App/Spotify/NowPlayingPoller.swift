@@ -10,6 +10,8 @@ import Core
 final class NowPlayingPoller: ObservableObject {
     @Published private(set) var nowPlaying: NowPlaying?
     @Published private(set) var artwork: UIImage?
+    /// Light colour picked from the current artwork (phase 3).
+    @Published private(set) var extraction: ColorExtraction?
     @Published private(set) var status = "Not started"
     @Published private(set) var lastUpdate: Date?
 
@@ -102,13 +104,22 @@ final class NowPlayingPoller: ObservableObject {
         let newURL = np?.artURL
         guard newURL != artURL else { return }   // same art → no re-download
         artURL = newURL
-        guard let newURL else { artwork = nil; return }
+        guard let newURL else {
+            artwork = nil
+            extraction = nil
+            return
+        }
         Task { [weak self] in
             guard let (data, _) = try? await URLSession.shared.data(from: newURL),
                   let image = UIImage(data: data) else { return }
+            let extractor = ColorExtractor()
+            let result: ColorExtraction? = await Task.detached(priority: .userInitiated) {
+                ArtworkSampler.pixels(fromImageData: data).map { extractor.extract(from: $0) }
+            }.value
             await MainActor.run {
                 guard let self, self.artURL == newURL else { return } // track changed meanwhile
                 self.artwork = image
+                self.extraction = result
             }
         }
     }
