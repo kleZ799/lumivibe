@@ -47,7 +47,8 @@ struct SwatchView: View {
 
     private var label: String {
         guard let extraction else { return "—" }
-        return extraction.isFallback ? "warm white (no strong colour)" : extraction.color.hex
+        if extraction.isFallback { return "warm white (black & white cover)" }
+        return extraction.isMuted ? "\(extraction.color.hex) · faded cover, boosted" : extraction.color.hex
     }
 
     private func retarget() {

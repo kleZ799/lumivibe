@@ -49,6 +49,24 @@ final class ColorExtractorTests: XCTestCase {
         XCTAssertTrue(r.isFallback)
     }
 
+    func testFadedCoverGetsBoostedColourNotWarmWhite() {
+        // Pastel teal cover (s = 0.18) fails the strict pass but must not be warm white.
+        let r = extractor.extract(from: image([(RGB(hsv: HSV(h: 0.5, s: 0.18, v: 0.7)), 4096)]))
+        XCTAssertFalse(r.isFallback)
+        XCTAssertTrue(r.isMuted)
+        XCTAssertEqual(hueDegrees(r.color), 180, accuracy: 3)
+        XCTAssertGreaterThanOrEqual(r.color.hsv.s, 0.55 - 1e-6)
+    }
+
+    func testNearGreyStillFallsBack() {
+        let r = extractor.extract(from: image([(RGB(hsv: HSV(h: 0.1, s: 0.05, v: 0.7)), 4096)]))
+        XCTAssertTrue(r.isFallback)
+    }
+
+    func testVividCoverIsNotMarkedMuted() {
+        XCTAssertFalse(extractor.extract(from: image([(RGB(r8: 220, g8: 20, b8: 30), 100)])).isMuted)
+    }
+
     func testScorePrefersVividOverSlightlyLargerMuted() {
         // 60% muted orange (s≈0.3) vs 40% vivid blue (s=1): 0.18 vs 0.40.
         let muted = RGB(hsv: HSV(h: 30.0 / 360, s: 0.3, v: 0.8))

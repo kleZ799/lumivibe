@@ -17,6 +17,16 @@ public struct ColorExtraction: Equatable, Sendable {
     public var palette: [Swatch]
     /// True when the cover had too few colourful pixels (B/W, very dark…).
     public var isFallback: Bool
+    /// True when the colour came from the second, looser pass (faded/pastel cover).
+    public var isMuted: Bool = false
+
+    public init(color: RGB, source: RGB?, palette: [Swatch], isFallback: Bool, isMuted: Bool = false) {
+        self.color = color
+        self.source = source
+        self.palette = palette
+        self.isFallback = isFallback
+        self.isMuted = isMuted
+    }
 }
 
 /// Picks one vivid colour from album art.
@@ -41,17 +51,44 @@ public struct ColorExtractor: Sendable {
     public var maxBrightness: Double = 0.9
     public var fallback: RGB = .softWarmWhite
 
+    /// Second pass for faded/pastel covers that fail the strict filter.
+    /// Only covers that fail this too (real black/white/grey) get warm white.
+    public var mutedMinValue: Double = 0.15
+    public var mutedMinSaturation: Double = 0.10
+    public var mutedMinColorfulFraction: Double = 0.015
+    /// Muted picks are pushed to at least this saturation so LEDs show a colour, not white.
+    public var mutedOutputSaturation: Double = 0.55
+
     public init() {}
 
     public func extract(from pixels: [RGB]) -> ColorExtraction {
+        guard !pixels.isEmpty else {
+            return ColorExtraction(color: fallback, source: nil, palette: [], isFallback: true)
+        }
+        if let strict = pick(pixels, minValue: minValue, minSaturation: minSaturation,
+                             fraction: minColorfulFraction) {
+            return ColorExtraction(color: finish(strict.best), source: strict.best,
+                                   palette: strict.palette, isFallback: false)
+        }
+        if let muted = pick(pixels, minValue: mutedMinValue, minSaturation: mutedMinSaturation,
+                            fraction: mutedMinColorfulFraction) {
+            var color = finish(muted.best)
+            let hsv = color.hsv
+            color = RGB(hsv: HSV(h: hsv.h, s: max(hsv.s, mutedOutputSaturation), v: hsv.v))
+            return ColorExtraction(color: color, source: muted.best, palette: muted.palette,
+                                   isFallback: false, isMuted: true)
+        }
+        return ColorExtraction(color: fallback, source: nil, palette: [], isFallback: true)
+    }
+
+    private func pick(_ pixels: [RGB], minValue: Double, minSaturation: Double,
+                      fraction: Double) -> (best: RGB, palette: [ColorExtraction.Swatch])? {
         let kept = pixels.filter {
             let hsv = $0.hsv
             return hsv.v >= minValue && hsv.s >= minSaturation
         }
-        let needed = max(1, Int((Double(pixels.count) * minColorfulFraction).rounded(.up)))
-        guard !pixels.isEmpty, kept.count >= needed else {
-            return ColorExtraction(color: fallback, source: nil, palette: [], isFallback: true)
-        }
+        let needed = max(1, Int((Double(pixels.count) * fraction).rounded(.up)))
+        guard kept.count >= needed else { return nil }
 
         let clusters = Self.kMeans(kept, k: max(1, clusterCount), iterations: maxIterations)
         let total = Double(kept.count)
@@ -62,8 +99,7 @@ public struct ColorExtractor: Sendable {
             }
             .sorted { $0.score != $1.score ? $0.score > $1.score : $0.population > $1.population }
 
-        let best = palette[0].color
-        return ColorExtraction(color: finish(best), source: best, palette: palette, isFallback: false)
+        return (palette[0].color, palette)
     }
 
     /// Saturation boost + brightness clamp.
