@@ -1,22 +1,37 @@
 import SwiftUI
 import Core
 
-/// Phase 4: drives the MockController so the full colour pipeline
-/// (fade → encode → ≤10 writes/s, changes only) can be checked on the phone.
 struct LightsView: View {
     @EnvironmentObject private var pipeline: LightPipeline
     @EnvironmentObject private var mock: MockController
+    @EnvironmentObject private var cardi: CardiBLEController
+
+    private var usingCardi: Bool { pipeline.controller === cardi }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Toggle("Sync (mock lights)", isOn: Binding(
+                    Picker("Lights", selection: Binding(
+                        get: { usingCardi },
+                        set: { pipeline.use($0 ? cardi : mock) })) {
+                        Text("Mock").tag(false)
+                        Text("Car lights").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+
+                    Toggle("Sync with music", isOn: Binding(
                         get: { pipeline.isRunning },
                         set: { $0 ? pipeline.start() : pipeline.stop() }))
-                    LabeledContent("Controller", value: pipeline.controller.displayName)
+                        .disabled(usingCardi && !cardi.isReady)
                 } footer: {
-                    Text("No Bluetooth is used here. This shows exactly what would be sent to the lights. The real Cardi controller is added in phase 5, after its packet format is known.")
+                    Text(usingCardi
+                         ? "Keep Lumivibe open while syncing for now. Background syncing comes in the next phase."
+                         : "Mock sends nothing over Bluetooth; it shows what would be sent.")
+                }
+
+                if usingCardi {
+                    cardiSection
                 }
 
                 Section("Now sending") {
@@ -26,7 +41,7 @@ struct LightsView: View {
                             .frame(width: 44, height: 44)
                         VStack(alignment: .leading) {
                             Text(pipeline.lastColor?.hex ?? "—").font(.body.monospaced())
-                            Text("packet: \(pipeline.lastPacket?.hexSpaced ?? "—")")
+                            Text("packet: \(pipeline.lastPacket.map(Self.describe) ?? "—")")
                                 .font(.caption.monospaced())
                                 .foregroundStyle(.secondary)
                         }
@@ -35,23 +50,63 @@ struct LightsView: View {
                     LabeledContent("Total writes", value: "\(pipeline.totalWrites)")
                 }
 
-                Section("Recent writes") {
-                    if mock.recent.isEmpty {
-                        Text("None yet. Turn on Sync and play a song.").foregroundStyle(.secondary)
-                    }
-                    ForEach(mock.recent) { entry in
-                        HStack {
-                            Circle().fill(entry.color.swiftUI).frame(width: 14, height: 14)
-                            Text(entry.packet.hexSpaced).font(.caption.monospaced())
-                            Spacer()
-                            Text(entry.time.formatted(.dateTime.hour().minute().second()))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                if !usingCardi {
+                    Section("Recent mock writes") {
+                        if mock.recent.isEmpty {
+                            Text("None yet. Turn on Sync and play a song.").foregroundStyle(.secondary)
+                        }
+                        ForEach(mock.recent) { entry in
+                            HStack {
+                                Circle().fill(entry.color.swiftUI).frame(width: 14, height: 14)
+                                Text(entry.packet.hexSpaced).font(.caption.monospaced())
+                            }
                         }
                     }
                 }
             }
             .navigationTitle("Lights")
         }
+    }
+
+    private var cardiSection: some View {
+        Section {
+            LabeledContent("Bluetooth", value: cardi.bluetoothState)
+            LabeledContent("Status", value: cardi.status)
+            if let name = cardi.connectedName {
+                LabeledContent("Controller", value: name)
+                Button("Disconnect (lets Cardi Magic connect)", role: .destructive) {
+                    pipeline.stop()
+                    cardi.disconnect()
+                }
+            } else {
+                Button("Connect to saved controller") { cardi.connectSaved() }
+                Button(cardi.isScanning ? "Stop scanning" : "Find controller") {
+                    cardi.isScanning ? cardi.stopScan() : cardi.startScan()
+                }
+                ForEach(cardi.candidates.sorted { $0.rssi > $1.rssi }) { c in
+                    Button {
+                        cardi.connect(c.id)
+                    } label: {
+                        HStack {
+                            Text(c.name)
+                            Spacer()
+                            Text("\(c.rssi) dBm").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            if cardi.dropped > 0 {
+                LabeledContent("Skipped (Bluetooth busy)", value: "\(cardi.dropped)")
+            }
+        } header: {
+            Text("Car lights")
+        } footer: {
+            Text("Close Cardi Magic first — the controller accepts one app at a time. Lumivibe only sends colour commands, exactly like Cardi Magic does.")
+        }
+    }
+
+    static func describe(_ packet: Data) -> String {
+        if packet.first == 0x3C { return String(decoding: packet, as: UTF8.self) }
+        return packet.hexSpaced
     }
 }

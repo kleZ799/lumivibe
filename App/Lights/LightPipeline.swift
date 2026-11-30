@@ -10,8 +10,8 @@ final class LightPipeline: ObservableObject {
     @Published private(set) var lastPacket: Data?
     @Published private(set) var totalWrites = 0
     @Published private(set) var writesLastSecond = 0
+    @Published private(set) var controller: LightController
 
-    let controller: LightController
     private var smoother = ColorSmoother(initial: .black, duration: 1.0)
     private var gate: WriteGate
     private var tickTask: Task<Void, Never>?
@@ -28,6 +28,16 @@ final class LightPipeline: ObservableObject {
     }
 
     static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    /// Switch between mock and real lights. Stops syncing first.
+    func use(_ new: LightController) {
+        guard new !== controller else { return }
+        stop()
+        controller = new
+        gate = WriteGate(maxWritesPerSecond: new.profile.maxWritesPerSecond)
+        lastPacket = nil
+        totalWrites = 0
+    }
 
     func start() {
         guard tickTask == nil else { return }
@@ -56,7 +66,10 @@ final class LightPipeline: ObservableObject {
         let color = smoother.color(at: t)
         let packet = LightCommandEncoder.encode(color, profile: controller.profile)
         guard gate.shouldSend(packet, at: t) else { return }
-        controller.write(packet, color: color)
+        guard controller.write(packet, color: color) else {
+            gate.markFailed() // retry the same packet on a later tick
+            return
+        }
         recentWriteTimes.append(t)
         writesLastSecond = recentWriteTimes.count
         totalWrites += 1

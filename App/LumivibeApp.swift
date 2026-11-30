@@ -7,6 +7,7 @@ struct LumivibeApp: App {
     @StateObject private var mock: MockController
     @StateObject private var pipeline: LightPipeline
     @StateObject private var explorer = BLEExplorer()
+    @StateObject private var cardi = CardiBLEController()
 
     init() {
         let auth = SpotifyAuth(clientID: AppConfig.spotifyClientID)
@@ -33,6 +34,7 @@ struct LumivibeApp: App {
             .environmentObject(mock)
             .environmentObject(pipeline)
             .environmentObject(explorer)
+            .environmentObject(cardi)
         }
     }
 }

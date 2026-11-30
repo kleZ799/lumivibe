@@ -23,7 +23,7 @@ struct BLEExplorerView: View {
                 Section {
                     NavigationLink("Cardi colour test") { CardiColourTestView() }
                 } footer: {
-                    Text("Sends one fixed colour per tap to the controller. Only use it in the car while watching the lights.")
+                    Text("Sends one fixed colour per tap, in the format captured from Cardi Magic.")
                 }
 
                 Section("Nearby devices") {

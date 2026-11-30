@@ -1,71 +1,49 @@
 import SwiftUI
 import Core
 
+/// One fixed colour per tap, using the format captured from Cardi Magic.
 struct CardiColourTestView: View {
-    @StateObject private var test = CardiColourTest()
-    @State private var confirmed = false
+    @EnvironmentObject private var cardi: CardiBLEController
+    @EnvironmentObject private var pipeline: LightPipeline
 
     var body: some View {
         List {
             Section {
-                Text("This sends ONE short colour message per tap, only to FFE2 on the controller. It uses a message format published for Cardi K3/K4 kits that has not been confirmed on your K6 yet.")
+                Text("Each tap sends one colour command (e.g. <06ff0000>) to FFE2 — the same message Cardi Magic sends. Close Cardi Magic first.")
                     .font(.footnote)
-                Toggle("Cardi Magic is closed and I'm watching the lights", isOn: $confirmed)
-            } header: {
-                Text("Before you start")
-            } footer: {
-                Text("If the lights get stuck, switch the car (or the kit) off and on, then use Cardi Magic.")
+                LabeledContent("Status", value: cardi.status)
+                if cardi.connectedName == nil {
+                    Button("Connect to saved controller") { cardi.connectSaved() }
+                    Button(cardi.isScanning ? "Stop scanning" : "Find controller") {
+                        cardi.isScanning ? cardi.stopScan() : cardi.startScan()
+                    }
+                    ForEach(cardi.candidates.sorted { $0.rssi > $1.rssi }) { c in
+                        Button("\(c.name)  (\(c.rssi) dBm)") { cardi.connect(c.id) }
+                    }
+                } else {
+                    Button("Disconnect (lets Cardi Magic connect)", role: .destructive) { cardi.disconnect() }
+                }
             }
 
-            if confirmed {
-                Section("1. Find the controller") {
-                    LabeledContent("Bluetooth", value: test.bluetoothState)
-                    Button(test.isScanning ? "Stop scanning" : "Scan") {
-                        test.isScanning ? test.stopScan() : test.startScan()
-                    }
-                    ForEach(test.candidates.sorted { $0.rssi > $1.rssi }) { c in
-                        Button {
-                            test.connect(c.id)
-                        } label: {
-                            HStack {
-                                Text(c.name)
-                                Spacer()
-                                Text("\(c.rssi) dBm").font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
+            Section("Tap a colour, watch the lights") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 90))], spacing: 8) {
+                    ForEach(CardiProtocol.TestColour.allCases, id: \.self) { colour in
+                        Button(colour.rawValue.capitalized) { cardi.sendTest(colour) }
+                            .buttonStyle(.borderedProminent)
+                            .tint(colour == .black ? .gray : colour.rgb.swiftUI)
+                            .disabled(!cardi.isReady)
                     }
                 }
+            }
 
-                Section("2. Send a test colour") {
-                    if let name = test.connectedName {
-                        LabeledContent("Connected to", value: name)
-                    }
-                    Text(test.status.isEmpty ? "Not connected" : test.status).font(.footnote)
-                    HStack(spacing: 10) {
-                        ForEach(CardiCandidate.TestColour.allCases, id: \.self) { colour in
-                            Button(colour.rawValue.capitalized) { test.send(colour) }
-                                .buttonStyle(.borderedProminent)
-                                .tint(colour == .off ? .gray : colour.rgb.swiftUI)
-                                .disabled(!test.isReady)
-                        }
-                    }
-                    if test.connectedName != nil {
-                        Button("Disconnect (lets Cardi Magic connect)", role: .destructive) { test.disconnect() }
-                    }
-                }
-
-                Section("Log") {
-                    ForEach(Array(test.log.enumerated()), id: \.offset) { _, line in
-                        Text(line).font(.caption2.monospaced())
-                    }
+            Section("Log") {
+                ForEach(Array(cardi.log.enumerated()), id: \.offset) { _, line in
+                    Text(line).font(.caption2.monospaced())
                 }
             }
         }
         .navigationTitle("Colour test")
         .navigationBarTitleDisplayMode(.inline)
-        .onDisappear {
-            test.stopScan()
-            test.disconnect()
-        }
+        .onAppear { pipeline.stop() } // avoid music sync overwriting test colours
     }
 }

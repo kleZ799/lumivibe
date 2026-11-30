@@ -2,8 +2,6 @@ import Foundation
 import Core
 
 /// Something that can receive encoded colour packets.
-/// Implementations: `MockController` (phase 4), `CardiBLEController` (phase 5,
-/// only after the real packet format is captured).
 @MainActor
 protocol LightController: AnyObject {
     var displayName: String { get }
@@ -12,7 +10,9 @@ protocol LightController: AnyObject {
     /// True when a write would actually reach the lights.
     var isReady: Bool { get }
     /// Called by `LightPipeline` at most 10×/s and only when the packet changed.
-    func write(_ packet: Data, color: RGB)
+    /// Returns false if the packet could not be sent (it will be retried).
+    @discardableResult
+    func write(_ packet: Data, color: RGB) -> Bool
 }
 
 /// Pretends to be the lights: records what would be sent. No Bluetooth.
@@ -31,8 +31,10 @@ final class MockController: LightController, ObservableObject {
 
     @Published private(set) var recent: [Entry] = []
 
-    func write(_ packet: Data, color: RGB) {
+    @discardableResult
+    func write(_ packet: Data, color: RGB) -> Bool {
         recent.insert(Entry(time: Date(), packet: packet, color: color), at: 0)
         if recent.count > 30 { recent.removeLast(recent.count - 30) }
+        return true
     }
 }
