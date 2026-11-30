@@ -53,7 +53,7 @@ Other notes from the source:
   Cardi Magic (an iOS app) works, so this is expected to be fine on iPhone — watch for it.
 - A TI OAD (firmware) service may exist on some kits; it is on our deny-list.
 
-## Supervised test (build 9+)
+## Supervised test (build 10+)
 Bluetooth tab → **Cardi colour test**. Lists only FFF0 devices, discovers only FFE0/FFE2,
 sends only the four fixed packets Red/Green/Blue/Off, ≥0.15 s apart, no notify, no reconnect.
-**Result: pending the user's in-car test.**
+**Result (2026-11-30, build 10): packets were sent ("Sent … → FFE2" in the log) but the lights did not react to Red, Green, Blue or Off. The open-cardi colour command alone does NOT work on this K6. Per the agreed rule, no other candidate packets will be tried; the real format must come from a capture of Cardi Magic.**
