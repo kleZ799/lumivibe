@@ -21,6 +21,9 @@ struct NowPlayingView: View {
                     } else {
                         signIn
                     }
+                    Text("Build \(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?")")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
                     if let error = auth.lastError {
                         Text(error)
                             .font(.footnote)

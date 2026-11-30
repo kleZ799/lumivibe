@@ -39,15 +39,16 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build
       - name: Package unsigned .ipa
         run: |
           mkdir -p out/Payload
           cp -R build/Build/Products/Release-iphoneos/Lumivibe.app out/Payload/
-          cd out && zip -qry Lumivibe-unsigned.ipa Payload
+          cd out && zip -qry Lumivibe-build-${{ github.run_number }}.ipa Payload
           ls -la
       - uses: actions/upload-artifact@v4
         with:
-          name: Lumivibe-unsigned-ipa
-          path: out/Lumivibe-unsigned.ipa
+          name: Lumivibe-build-${{ github.run_number }}
+          path: out/Lumivibe-build-${{ github.run_number }}.ipa
           retention-days: 14

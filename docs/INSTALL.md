@@ -5,12 +5,12 @@
    count against the free quota at a higher rate — a public repo has unlimited minutes).
 2. Open **Actions → CI**. Every push runs `core-tests`, then `build-ipa`.
 3. When it is green, open the run and download the **Lumivibe-unsigned-ipa** artifact
-   (a .zip containing `Lumivibe-unsigned.ipa`). Unzip it.
+   (a .zip containing `Lumivibe-build-N.ipa`). Unzip it.
 
 ## 2. Sideload with Sideloadly (Windows)
 1. Install iTunes and iCloud (the non-Microsoft-Store versions) and Sideloadly.
 2. Plug in the iPhone, trust the computer.
-3. Drag `Lumivibe-unsigned.ipa` into Sideloadly, enter your free Apple ID, Start.
+3. Drag `Lumivibe-build-N.ipa` into Sideloadly, enter your free Apple ID, Start.
 4. On the iPhone: Settings → General → VPN & Device Management → trust your Apple ID.
 5. iOS 16+ also needs **Developer Mode**: Settings → Privacy & Security → Developer Mode → On (restart).
 
