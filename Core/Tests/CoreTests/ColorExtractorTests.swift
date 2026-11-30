@@ -21,7 +21,7 @@ final class ColorExtractorTests: XCTestCase {
     func testBlackAndWhiteFallsBack() {
         let r = extractor.extract(from: image([(.black, 2000), (.white, 1500), (RGB(r: 0.5, g: 0.5, b: 0.5), 596)]))
         XCTAssertTrue(r.isFallback)
-        XCTAssertEqual(r.color, .softWarmWhite)
+        XCTAssertEqual(r.color, .black) // lights off for B/W covers
     }
 
     func testEmptyFallsBack() {

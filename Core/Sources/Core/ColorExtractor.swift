@@ -36,7 +36,7 @@ public struct ColorExtraction: Equatable, Sendable {
 /// 3. k-means (k = `clusterCount`) in RGB space, deterministic seeding.
 /// 4. Best cluster = population × saturation.
 /// 5. Boost saturation, clamp brightness into `minBrightness...maxBrightness`.
-/// 6. Too few colourful pixels → soft warm white.
+/// 6. Too few colourful pixels even after a looser second pass → `fallback` (lights off).
 public struct ColorExtractor: Sendable {
     public var minValue: Double = 0.2
     public var minSaturation: Double = 0.25
@@ -49,7 +49,9 @@ public struct ColorExtractor: Sendable {
     /// don't look off. Set to 0 to disable.
     public var minBrightness: Double = 0.55
     public var maxBrightness: Double = 0.9
-    public var fallback: RGB = .softWarmWhite
+    /// Used for black-and-white covers. User choice (2026-11-30): lights off
+    /// instead of the originally specified soft warm white (`RGB.softWarmWhite`).
+    public var fallback: RGB = .black
 
     /// Second pass for faded/pastel covers that fail the strict filter.
     /// Only covers that fail this too (real black/white/grey) get warm white.
